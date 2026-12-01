@@ -5,30 +5,44 @@ PR's diff (its `plain-diff` mode, no GitHub access) against the same Qwen server
 Its `key_issues_to_review` are converted to our `Comment` format (`baselines/pr_agent.py`), so it is scored
 by the same `eval/` harness and logged by `tracking/`.
 
-## One-time setup
+## Where to run it: ASU Sol (vLLM, full precision)
 
-PR-Agent needs Python ≥ 3.12 and pins its own `litellm`, and the PyPI release (0.2.4) is too old for
-plain-diff mode, so install it from GitHub into its **own** virtualenv, not the project one:
-
-```bash
-python3.13 -m venv ~/.venvs/pr-agent
-~/.venvs/pr-agent/bin/pip install "git+https://github.com/qodo-ai/pr-agent.git"
-export SIGNALPR_PR_AGENT_BIN=~/.venvs/pr-agent/bin/pr-agent
-```
-
-## Run (Martian, 7B, laptop)
+Run PR-Agent on the **same model and server as every other system** so scores compare: the full-precision
+`Qwen/Qwen2.5-Coder-7B-Instruct` (and the 32B) served by vLLM on a Sol A100. Ollama's 4-bit `qwen2.5-coder:7b`
+(laptop or Kaggle) gives different outputs, and the judge is the same model, so never compare across the two.
 
 ```bash
-bash scripts/serve/ollama_local.sh
-export SIGNALPR_LLM_PRESET=qwen-7b SIGNALPR_LLM_BACKEND=ollama
+# once, on a Sol login node (needs the ASU VPN): clones into /scratch, builds the signalpr/vllm/pragent envs
+cd /scratch/$USER && git clone https://github.com/pranjalpadakannaya/SignalPR.git && cd SignalPR
+git checkout dev/pranjal                    # until this is merged to main
+bash scripts/serve/sol_setup.sh
+# copy Martian from a laptop that has it (it is git-ignored):
+#   scp data/benchmarks/martian/prs.jsonl <asurite>@login.sol.rc.asu.edu:/scratch/<asurite>/SignalPR/data/benchmarks/martian/
+
+mkdir -p logs && sbatch scripts/serve/sol_vllm.sbatch          # 7B; MODEL=Qwen/Qwen2.5-Coder-32B-Instruct for 32B
+cat logs/vllm_endpoint.txt                                      # node=<node> port=8000
+
+source activate pragent && export SIGNALPR_PR_AGENT_BIN=$(which pr-agent) && conda deactivate
+source activate signalpr
+export SIGNALPR_LLM_PRESET=qwen-7b SIGNALPR_LLM_BACKEND=vllm SIGNALPR_LLM_BASE_URL=http://<node>:8000/v1
+python -m agent health                                          # must show "available": true
 python -m eval --bench martian --profile core --systems "PR-Agent (open source)" \
-    --out results/eval/martian_pr_agent_7b.json
-python -m tracking log results/eval/martian_pr_agent_7b.json --prompt-version pr-agent-0.49 --notes "#9, 7B"
+    --out results/eval/martian_pr_agent_sol_7b.json
+python -m tracking log results/eval/martian_pr_agent_sol_7b.json --prompt-version pr-agent-0.49 \
+    --notes "#9, Qwen2.5-Coder-7B-Instruct bf16, vLLM on Sol A100"
+scancel <jobid>                                                 # free the GPU
 ```
 
-For 32B on Kaggle or Sol, serve the model (`scripts/serve/README.md`) and set `SIGNALPR_LLM_PRESET=qwen-32b`
-plus `SIGNALPR_LLM_BACKEND` / `SIGNALPR_LLM_BASE_URL` for that server; nothing else changes. Use the same
-model for the judge and the reviewer, and compare systems only within one model.
+For 32B: serve with `MODEL=Qwen/Qwen2.5-Coder-32B-Instruct sbatch scripts/serve/sol_vllm.sbatch` and use
+`SIGNALPR_LLM_PRESET=qwen-32b`; everything else is the same. `scripts/serve/sol_pr_agent.sbatch` does serve +
+run in one job if you prefer. Add other systems to `--systems` to run them in the same session.
+
+## Elsewhere (laptop or Kaggle, Ollama)
+
+Works for smoke tests only: install PR-Agent into its own virtualenv (Python >= 3.12, from GitHub, not PyPI)
+with `pip install "git+https://github.com/qodo-ai/pr-agent.git"`, set `SIGNALPR_PR_AGENT_BIN` to its binary,
+run `bash scripts/serve/ollama_local.sh`, then the same `python -m eval ...` command with
+`SIGNALPR_LLM_BACKEND=ollama`.
 
 ## Notes
 

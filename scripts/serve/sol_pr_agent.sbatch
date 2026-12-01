@@ -42,8 +42,8 @@ done
 curl -s "http://127.0.0.1:$PORT/v1/models" | head -c 200; echo
 
 # 2. run the eval
+source activate pragent; export SIGNALPR_PR_AGENT_BIN="$(which pr-agent)"; conda deactivate
 source activate signalpr
-export SIGNALPR_PR_AGENT_BIN="$(conda run -n pragent which pr-agent)"
 export SIGNALPR_LLM_PRESET="$PRESET" SIGNALPR_LLM_BACKEND=vllm SIGNALPR_LLM_BASE_URL="http://127.0.0.1:$PORT/v1"
 python -m eval --bench "$BENCH" --profile core --systems "PR-Agent (open source)" \
   --out "results/eval/${BENCH}_pr_agent_${TAG}.json"
