@@ -68,4 +68,22 @@ Intervals are 95% bootstrap CIs over PRs; where they overlap, treat the gap as u
 - **The intent checker, evidence collector and risk ranker show no measurable benefit.** Removing any of them moves F1 by at most 0.021 on Martian 32B and on ReviewBench 32B, inside the intervals. Ranking by change size gives about the same F1 as the risk ranker. On Martian 32B the risk ranker has the higher recall@3 (0.146 vs 0.095), which is the one hint that it helps ranking; ReviewBench does not show it (0.038 vs 0.045).
 - **Code-analysis tools alone are the weakest system** everywhere (F1 0.01 to 0.06), with 12 to 24 comments per real issue.
 
+## 6. Follow-up: the verifier as a filter on the single prompt's comments
+
+Finding 5 left one idea that touches only filtering: run the single prompt's comments through SignalPR's
+verifier and ranker (system "Single-prompt + SignalPR verifier"). It was fixed before any result was seen and
+has no tunable setting. Each run scored the plain single prompt and the new system on the same cached model
+reply, so every difference comes from the filter. Files: `martian_sv_*.json`, `reviewbench_test_subset_*_sv.json`.
+
+| Setting | Single-prompt F1 (P / R) | + verifier F1 (P / R) | Real issues kept |
+|---|---|---|---:|
+| Martian 7B | 0.149 (0.114 / 0.215) | 0.123 (0.133 / 0.114) | 18 of 34 |
+| Martian 32B | 0.297 (0.249 / 0.367) | 0.303 (0.297 / 0.310) | 49 of 58 |
+| ReviewBench 7B | 0.096 (0.158 / 0.069) | 0.074 (0.271 / 0.043) | 45 of 73 |
+| ReviewBench 32B | 0.126 (0.285 / 0.080) | 0.117 (0.354 / 0.070) | 74 of 85 |
+
+- **Precision rises in all four settings and recall falls in all four.** F1 is lower in three and level on Martian 32B (0.303 vs 0.297, intervals almost identical).
+- **The filter costs fewer real issues with the bigger model:** it keeps 53% (7B) and 84% (32B) of them on Martian, 62% and 87% on ReviewBench.
+- **So a filter-only change did not beat the baseline.** It moves the system along the precision-recall trade-off and does not improve it. Why a real issue is dropped (quote not on the line, no tool finding, unchanged line) was not examined; the result files do not keep drop reasons.
+
 Charts: `results/figures/`. Tables by group: `results/analysis/breakdown.md`.

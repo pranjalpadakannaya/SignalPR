@@ -132,10 +132,11 @@ by PR size, language and author are in `results/analysis/breakdown.md`.
 | Code-analysis tools only | 0.011 | 0.050 | 0.054 | 0.062 |
 | Single-prompt LLM (same model) | 0.164 | 0.294 | 0.090 | 0.128 |
 | PR-Agent (open source) | 0.048 | 0.252 | 0.007 | 0.094 |
+| Single-prompt + SignalPR verifier | 0.123 | 0.303 | 0.074 | 0.117 |
 
 Single-prompt is ahead of full SignalPR on Martian at both sizes (at 32B the gap is clear: 0.294 vs 0.166),
 and the two are within noise on ReviewBench, so the proposal's hypothesis that the pipeline beats a single
-prompt is not supported here. What the ablations suggest, with the intervals, is in
+prompt is not supported here. Running the single prompt's own comments through SignalPR's verifier (last row, scored on the same model replies as the plain single prompt) raises precision and lowers recall, and does not raise F1. Against the plain single prompt scored on the same replies (F1 0.149, 0.297, 0.096, 0.126 in the four columns) the change is −0.026, +0.006, −0.022 and −0.009, so the table's single-prompt row differs slightly because those runs were repeated. What the ablations suggest, with the intervals, is in
 `results/analysis/findings.md`.
 
 ## Tests
