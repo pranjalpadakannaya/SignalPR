@@ -1,4 +1,6 @@
-# What the Martian runs show so far (issue #12)
+# What the runs show (issue #12)
+
+Sections 1 to 4 are the 7B Martian run. Section 5 adds the 32B runs and ReviewBench (3 repeats).
 
 Martian dev set, 50 PRs, Qwen2.5-Coder-7B-Instruct (bf16, vLLM on Sol), LLM judge, 1 run. These are
 observations from one run, so treat them as leads to test, not conclusions. The groups are small
@@ -41,5 +43,29 @@ Dropping it is the wrong fix; loosening its agreement rule is the one to test.
 At 7B it returns no issues on 30 of 50 PRs (F1 0.048). At 32B it is close to single-prompt on
 medium and large PRs and clearly behind on xs and s. On ReviewBench (25-PR subset) its recall is very low:
 0.004 at 7B and 0.056 at 32B.
+
+## 5. With the 32B model and on ReviewBench
+
+All numbers are Qwen2.5-Coder bf16 on vLLM. Martian: 50 PRs, 1 run. ReviewBench: 25-PR test subset, 3 repeats.
+Intervals are 95% bootstrap CIs over PRs; where they overlap, treat the gap as unproven.
+
+| System | Martian 7B | Martian 32B | ReviewBench 7B | ReviewBench 32B |
+|---|---:|---:|---:|---:|
+| Single-prompt LLM | 0.164 | **0.294** | 0.090 | 0.128 |
+| SignalPR (full) | 0.092 | 0.166 | 0.089 | 0.115 |
+| – verifier | 0.042 | 0.088 | 0.134 | 0.135 |
+| – self-consistency | 0.099 | 0.153 | 0.172 | 0.152 |
+| – intent checker | 0.071 | 0.170 | 0.077 | 0.095 |
+| – evidence collector | 0.053 | 0.167 | 0.072 | 0.114 |
+| – risk ranker | 0.073 | 0.154 | 0.088 | 0.112 |
+| Ranked by change size | 0.075 | 0.161 | 0.079 | 0.108 |
+| Code-analysis tools only | 0.011 | 0.050 | 0.054 | 0.062 |
+
+- **Single-prompt is ahead of SignalPR at both sizes on Martian.** At 32B it is 0.294 (0.231 to 0.358) vs 0.166 (0.127 to 0.207), a clear gap. On ReviewBench the two are within noise (0.128 vs 0.115 at 32B, 0.090 vs 0.089 at 7B). So the full pipeline does not beat a single prompt in our setup.
+- **The verifier still trades recall for precision.** Removing it gives recall 0.513 and precision 0.048 on Martian 32B (full: 0.278 and 0.118), and F1 falls. On ReviewBench removing it raises F1 slightly (0.135 vs 0.115, overlapping intervals).
+- **Finding 1 holds partly at 32B.** True positives kept by the full pipeline vs the no-verifier candidates: xs 6/8, s 10/17, m 14/34, l 13/21 (7B on l: 1/11). The loss on large PRs is much smaller at 32B, which fits the idea that a larger model's samples agree more often. This is consistent with the explanation in finding 1 but does not test it.
+- **Self-consistency does not help on ReviewBench.** Removing it gives the best F1 of the SignalPR variants at both sizes (0.172 vs 0.089 at 7B, 0.152 vs 0.115 at 32B), but the intervals overlap with the full system. On Martian the effect is small at 32B (0.153 vs 0.166).
+- **The intent checker, evidence collector and risk ranker show no measurable benefit.** Removing any of them leaves F1 within 0.02 of the full system on Martian 32B and within 0.02 on ReviewBench 32B, inside the intervals. Ranking by change size gives about the same F1 as the risk ranker. On Martian 32B the risk ranker has the higher recall@3 (0.146 vs 0.095), which is the one hint that it helps ranking; ReviewBench does not show it (0.038 vs 0.045).
+- **Code-analysis tools alone are the weakest system** everywhere (F1 0.01 to 0.06), with 12 to 24 comments per real issue.
 
 Charts: `results/figures/`. Tables by group: `results/analysis/breakdown.md`.

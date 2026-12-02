@@ -114,23 +114,29 @@ node-local `/tmp`, because SQLite on the shared filesystem corrupts under concur
 
 ## Results so far
 
-Martian (dev set, 50 PRs, `--profile core`, LLM judge = the reviewer model, 1 run, vLLM bf16 on Sol).
-Compare systems only within one model. The full tables and run folders are in `results/eval/` and
-`results/runs/runs.tsv`; breakdowns are in `results/analysis/breakdown.md`.
+F1 for every system, from `python -m eval` on Sol (Qwen2.5-Coder bf16 on vLLM). Martian is the dev set
+(50 PRs, `--profile core`, LLM judge = the reviewer model, 1 run). ReviewBench is the test set
+(25-PR `test_subset`, lexical judge, 3 repeats). Compare systems only within one column. The full tables
+(precision, recall, CIs) are in `results/eval/`, the run sheet is `results/runs/runs.tsv`, and breakdowns
+by PR size, language and author are in `results/analysis/breakdown.md`.
 
-| System | Model | Precision | Recall | F1 |
-|---|---|---:|---:|---:|
-| SignalPR (full) | 7B | 0.077 | 0.114 | 0.092 |
-| Single-prompt | 7B | 0.126 | 0.234 | 0.164 |
-| – verifier | 7B | 0.022 | 0.278 | 0.042 |
-| – self-consistency | 7B | 0.061 | 0.259 | 0.099 |
-| PR-Agent 0.49 | 7B | 0.098 | 0.032 | 0.048 |
-| PR-Agent 0.49 | 32B | 0.264 | 0.241 | 0.252 |
-| Single-prompt | 32B | 0.248 | 0.361 | 0.294 |
+| System | Martian 7B | Martian 32B | ReviewBench 7B | ReviewBench 32B |
+|---|---:|---:|---:|---:|
+| SignalPR (full) | 0.092 | 0.166 | 0.089 | 0.115 |
+| – verifier | 0.042 | 0.088 | 0.134 | 0.135 |
+| – intent checker | 0.071 | 0.170 | 0.077 | 0.095 |
+| – evidence collector | 0.053 | 0.167 | 0.072 | 0.114 |
+| – self-consistency | 0.099 | 0.153 | 0.172 | 0.152 |
+| – risk ranker | 0.073 | 0.154 | 0.088 | 0.112 |
+| SignalPR, ranked by change size | 0.075 | 0.161 | 0.079 | 0.108 |
+| Code-analysis tools only | 0.011 | 0.050 | 0.054 | 0.062 |
+| Single-prompt LLM (same model) | 0.164 | 0.294 | 0.090 | 0.128 |
+| PR-Agent (open source) | 0.048 | 0.252 | 0.007 | 0.094 |
 
-At 7B the single-prompt baseline beats full SignalPR on Martian, so the proposal's hypothesis is not
-supported at this size. ReviewBench (test set, 25-PR subset, 1 run) so far has only PR-Agent: F1 0.007 at 7B and
-0.094 at 32B. SignalPR on ReviewBench, the other ablations and repeated runs are still to do.
+Single-prompt is ahead of full SignalPR on Martian at both sizes (at 32B the gap is clear: 0.294 vs 0.166),
+and the two are within noise on ReviewBench, so the proposal's hypothesis that the pipeline beats a single
+prompt is not supported here. What the ablations suggest, with the intervals, is in
+`results/analysis/findings.md`.
 
 ## Tests
 
