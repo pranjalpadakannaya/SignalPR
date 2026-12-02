@@ -3,6 +3,7 @@
 #   mkdir -p logs
 #   sbatch scripts/serve/sol_vllm.sbatch                                          # 7B (default)
 #   MODEL=Qwen/Qwen2.5-Coder-32B-Instruct sbatch scripts/serve/sol_vllm.sbatch    # 32B (bf16 fits one A100 80GB)
+#   MODEL=Qwen/Qwen2.5-Coder-32B-Instruct TP=2 sbatch -G a100:2 scripts/serve/sol_vllm.sbatch  # 32B on 2 GPUs: KV cache is the limit on one
 # The node and port are written to logs/vllm_endpoint.txt; connect with scripts/serve/README.md § Sol.
 #SBATCH -J signalpr-vllm
 #SBATCH -p public
@@ -18,6 +19,7 @@
 set -euo pipefail
 MODEL="${MODEL:-Qwen/Qwen2.5-Coder-7B-Instruct}"
 PORT="${PORT:-8000}"
+TP="${TP:-1}"                # GPUs for one model: with 32B bf16, TP=2 (-G a100:2) leaves room for far more concurrent requests
 MAX_LEN="${MAX_LEN:-16384}"
 
 module load mamba/latest
@@ -32,6 +34,7 @@ vllm serve "$MODEL" \
   --host 0.0.0.0 --port "$PORT" \
   --served-model-name "$MODEL" \
   --max-model-len "$MAX_LEN" \
+  --tensor-parallel-size "$TP" \
   --gpu-memory-utilization 0.92 \
   --seed 0 \
   --disable-log-requests
