@@ -33,7 +33,7 @@ vs 0.17); the gap opens from m upwards, which is consistent with finding 1.
 
 ## 3. The verifier does its main job: precision
 
-Without it, the pipeline posts about 38 comments per PR at 0.022 precision. With it, 4.7 comments at 0.077.
+Without it, the pipeline posts about 39 comments per PR at 0.022 precision. With it, 4.7 comments at 0.077.
 Dropping it is the wrong fix; loosening its agreement rule is the one to test.
 
 ## 4. PR-Agent
