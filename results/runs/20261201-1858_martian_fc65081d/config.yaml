@@ -1,0 +1,18 @@
+run_id: 20261201-1858_martian_fc65081d
+date: 2026-12-01 18:58
+owner: ppadakan
+commit: fc65081+dirty
+benchmark: martian
+subset: null
+profile: core
+model: Qwen/Qwen2.5-Coder-32B-Instruct
+prompt_version: pr-agent-0.49
+seed: 0
+judge: llm
+repeats: 1
+systems:
+- PR-Agent (open source)
+skipped: {}
+notes: '#9 PR-Agent 0.49 on Martian, Qwen2.5-Coder-32B-Instruct bf16, vLLM on Sol
+  A100, ctx 14000'
+extra: {}

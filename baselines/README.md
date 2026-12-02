@@ -44,6 +44,18 @@ with `pip install "git+https://github.com/qodo-ai/pr-agent.git"`, set `SIGNALPR_
 run `bash scripts/serve/ollama_local.sh`, then the same `python -m eval ...` command with
 `SIGNALPR_LLM_BACKEND=ollama`.
 
+## Results (Martian, core profile, 50 PRs, LLM judge, 1 run, vLLM bf16 on a Sol A100)
+
+| System | Model | Precision | Recall | F1 (95% CI) | Comments | PRs with no comments |
+|---|---|---:|---:|---|---:|---:|
+| PR-Agent 0.49 | Qwen2.5-Coder-7B-Instruct | 0.098 | 0.032 | 0.048 (0.011–0.090) | 51 | 30 |
+| PR-Agent 0.49 | Qwen2.5-Coder-32B-Instruct | 0.264 | 0.241 | 0.252 (0.191–0.313) | 144 | 1 |
+| Single-prompt (#8) | Qwen2.5-Coder-32B-Instruct | 0.248 | 0.361 | 0.294 (0.231–0.358) | 230 | 0 |
+
+Run folders are in `results/runs/` (`runs.tsv`). The judge is the same model as the reviewer, so compare systems
+only within one model. The 7B model often has PR-Agent list no issues at all (30 of 50 PRs); at 32B it almost never does.
+PR-Agent's prompt budget is 14,000 tokens (`SIGNALPR_PR_AGENT_CTX`) because the server's context was 16,384.
+
 ## Notes
 
 - PR-Agent keeps its own prompts, so there is no `prompts/` file; log its version as `--prompt-version pr-agent-<version>`.
