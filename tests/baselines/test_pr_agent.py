@@ -50,3 +50,12 @@ def test_env_for_ollama_and_openai_compatible():
     e = env_for(LLMConfig.from_preset("qwen-32b", backend="vllm"))
     assert e["CONFIG__MODEL"] == "openai/Qwen/Qwen2.5-Coder-32B-Instruct"
     assert e["OPENAI__API_BASE"] == "http://localhost:8000/v1"
+
+
+def test_pr_agent_gets_the_raw_diff(monkeypatch):
+    import baselines.pr_agent as pa
+
+    seen = {}
+    monkeypatch.setattr(pa, "run_pr_agent", lambda diff, cfg: seen.setdefault("diff", diff) and {"review": {}})
+    pa.pr_agent_comments(_pr(), LLMConfig.from_preset("qwen-7b", backend="ollama"))
+    assert seen["diff"] == DIFF

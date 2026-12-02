@@ -29,10 +29,11 @@ class PRInput:
     head_sha: str = ""
     repo_path: str | None = None  # local checkout: enables test runs and repo-wide usage lookup
     test_cmd: str | None = None
+    raw_diff: str = ""  # the diff exactly as given; baselines that need the original text (PR-Agent) read this
 
     @classmethod
     def from_diff(cls, diff: str, **meta) -> "PRInput":
-        return cls(files=parse_unified_diff(diff), **meta)
+        return cls(files=parse_unified_diff(diff), raw_diff=diff, **meta)
 
     @property
     def has_issue(self) -> bool:

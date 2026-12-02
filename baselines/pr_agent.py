@@ -137,4 +137,5 @@ def run_pr_agent(diff: str, cfg: LLMConfig) -> dict:
 
 
 def pr_agent_comments(pr: PRInput, cfg: LLMConfig) -> list[Comment]:
-    return parse_review(run_pr_agent(to_unified_diff(pr.files), cfg), pr)
+    # Send the original diff: a diff rebuilt from parsed hunks is not always valid for PR-Agent's parser.
+    return parse_review(run_pr_agent(pr.raw_diff or to_unified_diff(pr.files), cfg), pr)
