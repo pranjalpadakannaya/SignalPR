@@ -1,0 +1,18 @@
+run_id: 20261201-2146_reviewbench_215c47fd
+date: 2026-12-01 21:46
+owner: Pranjal Padakannaya
+commit: 215c47f+dirty
+benchmark: reviewbench
+subset: test_subset
+profile: null
+model: Qwen/Qwen2.5-Coder-32B-Instruct
+prompt_version: v1
+seed: 0
+judge: lexical
+repeats: 3
+systems:
+- PR-Agent (open source)
+skipped: {}
+notes: PR-Agent on ReviewBench test_subset (25 PRs), 32B bf16 vLLM on Sol; Martian-style
+  core metrics
+extra: {}
