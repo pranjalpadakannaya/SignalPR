@@ -26,6 +26,9 @@ def main(argv=None) -> int:
     )
     ap.add_argument("--systems", nargs="*", choices=list(SYSTEMS), help="default: all")
     ap.add_argument("--repeats", type=int, default=1, help="repeat every system")
+    ap.add_argument(
+        "--first-repeat", type=int, default=0, help="index of the first repeat (own seed): run repeats in parallel sessions, then merge"
+    )
     ap.add_argument("--runs", type=int, default=3, help="self-consistency samples per specialist")
     ap.add_argument("--limit", type=int, help="only the first N PRs (smoke test)")
     ap.add_argument(
@@ -50,6 +53,7 @@ def main(argv=None) -> int:
         judge=a.judge,
         subset=a.subset,
         profile=a.profile,
+        first_repeat=a.first_repeat,
     )
     out.with_suffix(".md").write_text(to_markdown(res))
     print(f"\nwrote {out} and {out.with_suffix('.md')}")
