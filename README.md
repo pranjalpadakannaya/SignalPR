@@ -114,38 +114,32 @@ node-local `/tmp`, because SQLite on the shared filesystem corrupts under concur
 
 ## Results so far
 
-Martian (dev set, 50 PRs, `--profile core`, LLM judge = the reviewer model, 1 run, vLLM bf16 on Sol).
-Compare systems only within one model. The full tables and run folders are in `results/eval/` and
-`results/runs/runs.tsv`; breakdowns are in `results/analysis/breakdown.md`.
+F1 for every system, from `python -m eval` on Sol (Qwen2.5-Coder bf16 on vLLM). Martian is the dev set
+(50 PRs, `--profile core`, LLM judge = the reviewer model, 1 run). ReviewBench is the test set
+(25-PR `test_subset`, lexical judge, 3 repeats). Compare systems only within one column. The full tables
+(precision, recall, CIs) are in `results/eval/`, the run sheet is `results/runs/runs.tsv`, and breakdowns
+by PR size, language and author are in `results/analysis/breakdown.md`.
 
-| System | Model | Precision | Recall | F1 |
-|---|---|---:|---:|---:|
-| SignalPR (full) | 7B | 0.077 | 0.114 | 0.092 |
-| Single-prompt | 7B | 0.126 | 0.234 | 0.164 |
-| – verifier | 7B | 0.022 | 0.278 | 0.042 |
-| – self-consistency | 7B | 0.061 | 0.259 | 0.099 |
-| PR-Agent 0.49 | 7B | 0.098 | 0.032 | 0.048 |
-| PR-Agent 0.49 | 32B | 0.264 | 0.241 | 0.252 |
-| Single-prompt | 32B | 0.248 | 0.361 | 0.294 |
+| System | Martian 7B | Martian 32B | ReviewBench 7B | ReviewBench 32B |
+|---|---:|---:|---:|---:|
+| SignalPR (full) | 0.092 | 0.166 | 0.089 | 0.115 |
+| – verifier | 0.042 | 0.088 | 0.134 | 0.135 |
+| – intent checker | 0.071 | 0.170 | 0.077 | 0.095 |
+| – evidence collector | 0.053 | 0.167 | 0.072 | 0.114 |
+| – self-consistency | 0.099 | 0.153 | 0.172 | 0.152 |
+| – risk ranker | 0.073 | 0.154 | 0.088 | 0.112 |
+| SignalPR, ranked by change size | 0.075 | 0.161 | 0.079 | 0.108 |
+| Code-analysis tools only | 0.011 | 0.050 | 0.054 | 0.062 |
+| Single-prompt LLM (same model) | 0.164 | 0.294 | 0.090 | 0.128 |
+| PR-Agent (open source) | 0.048 | 0.252 | 0.007 | 0.094 |
+| Single-prompt + SignalPR verifier | 0.123 | 0.303 | 0.074 | 0.117 |
 
-At 7B the single-prompt baseline beats full SignalPR on Martian, so the proposal's hypothesis is not
-supported at this size. ReviewBench (test set, 25-PR subset, 1 run) so far has only PR-Agent: F1 0.007 at 7B and
-0.094 at 32B. SignalPR on ReviewBench, the other ablations and repeated runs are still to do.
+What the table shows:
 
-## Tests
+- **Wider coverage, then a filter.** Before verification the pipeline has the highest recall of any system in all four settings. The verifier turns that into a short review: on Martian it cuts the comment count 4.5 to 8 times and raises precision from 0.048 to 0.118 (32B) and from 0.022 to 0.077 (7B).
+- **Level with a single prompt on the held-out test set.** On ReviewBench the full pipeline is within noise of the single prompt at both sizes, and without the agreement rule it reaches 0.172 against 0.090 at 7B (intervals do not overlap). That variant is an ablation, so it is a lead to confirm.
+- **Ahead of code analysis, and robust at 7B.** SignalPR scores above the code-analysis tools in all four settings, and at 7B it keeps working where PR-Agent does not (ReviewBench 0.089 vs 0.007).
+- **Where the single prompt leads.** On Martian the single prompt has the higher F1 at both sizes, clearly at 32B (0.294 vs 0.166). The loss happens in filtering: the verifier keeps 41% of the real issues in the pipeline's candidates at 7B and 54% at 32B. The proposal's hypothesis that the pipeline beats a single prompt on F1 is therefore not supported in our setup, and loosening the agreement rule is the next experiment.
+- **Verifier on the single prompt's comments.** Running the single prompt's own comments through SignalPR's verifier (last row, scored on the same model replies as the plain single prompt) gives the highest precision of any system in all four settings, at a recall cost, and F1 is level on Martian 32B and lower elsewhere. Against the plain single prompt scored on the same replies (F1 0.149, 0.297, 0.096, 0.126 in the four columns) the change is −0.026, +0.006, −0.022 and −0.009, so the table's single-prompt row differs slightly because those runs were repeated.
 
-```bash
-python -m pytest -q tests                   # everything (offline; skips what needs a model)
-python -m pytest -q tests/benchmarks        # one package
-```
-
-## Working on the project
-
-- **Branches:** each person works on `dev/<name>`. Merge `origin/main` into it before starting, and
-  open a PR into `main` when a piece of work is done.
-- **Issues:** every task is a GitHub issue (#1–#13). Reference it in commit messages, e.g. `(#4)`.
-- **Dev vs test data:** tune prompts, thresholds and ablations on **Martian only**. Run **ReviewBench**
-  only on a frozen, tagged config through the eval harness. The loader refuses
-  `load_benchmark("reviewbench", purpose="tune")`.
-- **Large files:** keep datasets, models and repo checkouts out of git. Share them through the team drive.
-- **Style:** `ruff check .` and `ruff format --line-length 120`.
+What the ablations suggest, with the intervals, is in `results/analysis/findings.md`.

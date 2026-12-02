@@ -19,7 +19,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 
 from eval.breakdown import SIZE_ORDER, group_metrics, load_runs  # noqa: E402
 
-COLORS = ["#2a6fdb", "#e8743b", "#3aa675", "#8f5bd6", "#c9a227", "#d6457a", "#6b7280"]
+COLORS = ["#2a6fdb", "#e8743b", "#3aa675", "#8f5bd6", "#c9a227", "#d6457a", "#6b7280", "#1b9aaa", "#8c564b", "#111827"]
 
 
 def _slug(s: str) -> str:

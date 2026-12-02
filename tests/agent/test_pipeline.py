@@ -227,6 +227,42 @@ def test_single_prompt_llm_error_scores_as_no_comments(monkeypatch):
     assert res["comments"] == [] and "server went away" in res["llm"]["errors"][0]
 
 
+def test_single_verified_filters_the_single_prompts_comments(monkeypatch):
+    """The single prompt's comments go through SignalPR's verifier and ranker; no specialists, no intent check."""
+    sql = {"file": "app/search.py", "line": 5, "severity": "critical", "category": "security", "title": "SQL injection",
+           "body": "The query is built with an f-string from user input.", "quote": 'rows = db.execute(f"SELECT'}
+    made_up = {"file": "app/search.py", "line": 7, "severity": "high", "category": "security", "title": "eval",
+               "body": "Calls eval on user input.", "quote": "eval(user_input)"}
+    vague = {"file": "app/search.py", "line": 9, "severity": "low", "category": "style", "title": "Return",
+             "body": "Consider a clearer return value.", "quote": ""}
+    repeat = dict(sql, title="SQL injection again", body="Query text is built from user input with an f-string.")
+
+    calls = fake_llm(monkeypatch, lambda s, u, n: {"comments": [sql, made_up, vague, repeat]})
+    res = pipeline.review(PRInput.from_diff(DIFF, title="Add search"), {"mode": "single_verified", "intent": False})
+    assert calls == [{"tag": "baseline/single_prompt/v1", "sample": 0}]  # one call: the same one the baseline makes
+    assert [t["step"] for t in res["trace"]] == ["intent", "evidence", "specialists", "verifier", "ranker"]
+    assert [(c["line"], c["source"]) for c in res["comments"]] == [(5, "single_prompt/llm")]
+    reasons = " | ".join(d["drop_reason"] for d in res["dropped"])
+    assert "likely hallucinated" in reasons and "no supporting evidence" in reasons
+    assert len(res["comments"]) == 1  # the repeat of the SQL injection comment collapsed into the first
+    assert "quote matches code" in res["comments"][0]["verified_by"]
+
+
+def test_single_verified_needs_an_llm_and_survives_an_llm_error(monkeypatch):
+    offline(monkeypatch)
+    with pytest.raises(RuntimeError, match="needs an LLM"):
+        pipeline.review(PRInput.from_diff(DIFF), {"mode": "single_verified"})
+
+    fake_llm(monkeypatch, lambda *a: None)
+
+    def boom(*a, **k):
+        raise pipeline.LLMError("server went away")
+
+    monkeypatch.setattr(llm, "chat_json", boom)
+    res = pipeline.review(PRInput.from_diff(DIFF), {"mode": "single_verified", "intent": False})
+    assert res["comments"] == [] and "server went away" in res["llm"]["errors"][0]
+
+
 def test_verifier_rules():
     pr = PRInput.from_diff(DIFF)
     ev = [Evidence("E1", "app/search.py", 8, "rules", "cor.bare_except", "correctness", "medium", "bare except")]

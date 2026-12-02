@@ -227,13 +227,18 @@ class LLMClient:
                 if e.code == 429 or e.code >= 500:
                     last = LLMError(f"HTTP {e.code}: {detail}")
                     wait = _retry_after(e.headers.get("Retry-After"), attempt)
-                elif e.code == 400 and body is not None and "response_format" in body:
+                elif (
+                    e.code == 400
+                    and body is not None
+                    and "response_format" in body
+                    and "context length" not in detail.lower()  # an overlong prompt fails the same way without JSON mode
+                ):
                     body = {k: v for k, v in body.items() if k != "response_format"}  # server lacks JSON mode
-                    req = urllib.request.Request(
+                    req = urllib.request.Request(  # fresh headers: a copied Content-Length would not match the new body
                         req.full_url,
                         data=json.dumps(body).encode("utf-8"),
                         method="POST",
-                        headers=dict(req.header_items()),
+                        headers={"Content-Type": "application/json", "Authorization": f"Bearer {self.config.api_key}"},
                     )
                     continue
                 else:

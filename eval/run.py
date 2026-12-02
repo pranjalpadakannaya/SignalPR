@@ -28,6 +28,7 @@ SYSTEMS = {
     "SignalPR (full)": {"mode": "signalpr"},
     "Single-prompt LLM (same model)": {"mode": "single_prompt", "_needs_llm": True},
     "PR-Agent (open source)": {"mode": "pr_agent", "_needs_llm": True},
+    "Single-prompt + SignalPR verifier": {"mode": "single_verified", "intent": False, "_needs_llm": True},
     "Code-analysis tools only": {"mode": "tools_only"},
     "SignalPR, ranked by change size": {"mode": "size_rank"},
     "– intent checker": {"intent": False},
@@ -134,6 +135,7 @@ def run_benchmark(
     judge: str = "auto",
     subset: str | None = None,
     profile: str | None = None,
+    first_repeat: int = 0,
 ) -> dict:
     items = load_items(bench, subset, profile)[:limit]
     st = llm.status(force=True)
@@ -152,6 +154,7 @@ def run_benchmark(
         "llm": {"model": st.get("model")} if has_llm else None,
         "judge": judge,
         "repeats": repeats,
+        "first_repeat": first_repeat,
         "created": time.strftime("%Y-%m-%d %H:%M"),
         "systems": {},
         "skipped": {},
@@ -166,12 +169,11 @@ def run_benchmark(
             continue
         cfg.setdefault("runs", llm_runs)
         rows, t0 = [], time.time()
-        for rep in range(repeats):
-            if repeats > 1:
-                llm.configure(repeat_config(base_cfg, rep))
+        for rep in range(first_repeat, first_repeat + repeats):
+            llm.configure(repeat_config(base_cfg, rep))
             for j, it in enumerate(items):
                 if progress:
-                    progress(f"{name}: PR {j + 1}/{len(items)}" + (f" (repeat {rep + 1})" if repeats > 1 else ""))
+                    progress(f"{name}: PR {j + 1}/{len(items)}" + (f" (repeat {rep + 1})" if repeats > 1 or first_repeat else ""))
                 r = review(it["pr"], Options.from_dict(cfg))
                 shown = r["comments"] + r["more_comments"]
                 matches = llm_match(shown, it["issues"]) if judge == "llm" else None

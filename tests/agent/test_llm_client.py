@@ -124,3 +124,51 @@ def test_throughput_script(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "prs_per_hour" in out and "ReviewBench" in out
     assert (tmp_path / "t.csv").read_text().count("\n") == 2 and "| test |" in (tmp_path / "t.md").read_text()
+
+
+def _serve(handler_fn):
+    """A tiny HTTP server: handler_fn(body: dict) -> (status, json). Returns (server, url, requests)."""
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    seen = []
+
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def do_POST(self):
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))  # blocks if the length is wrong
+            seen.append(body)
+            code, obj = handler_fn(body)
+            raw = json.dumps(obj).encode()
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+    srv = HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv, f"http://127.0.0.1:{srv.server_port}/v1", seen
+
+
+def test_json_mode_fallback_sends_a_matching_content_length(tmp_path):
+    ok = {"choices": [{"message": {"content": "{}"}}], "model": "m"}
+    srv, url, seen = _serve(lambda b: (400, {"error": {"message": "unknown field response_format"}}) if "response_format" in b else (200, ok))
+    try:
+        r = client(url, tmp_path, timeout=5).chat(MSG, json_mode=True)  # used to hang: stale Content-Length
+        assert r.text == "{}" and len(seen) == 2 and "response_format" not in seen[1]
+    finally:
+        srv.shutdown()
+
+
+def test_overlong_prompt_fails_at_once_without_a_retry(tmp_path):
+    msg = {"error": {"message": "This model's maximum context length is 16384 tokens. However, your prompt contains 16385"}}
+    srv, url, seen = _serve(lambda b: (400, msg))
+    try:
+        with pytest.raises(LLMError, match="context length"):
+            client(url, tmp_path, timeout=5).chat(MSG, json_mode=True)
+        assert len(seen) == 1
+    finally:
+        srv.shutdown()
