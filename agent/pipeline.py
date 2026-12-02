@@ -12,6 +12,8 @@ same five node functions run in order, so results are identical either way.
   single_prompt   one prompt to the same model; no tools, no verifier, no ranker
   tools_only      static-analysis findings turned into comments, ranked by severity
   size_rank       SignalPR's verified comments, ranked by file change size instead of risk
+  single_verified the single prompt's comments, checked by SignalPR's verifier and ordered by its ranker
+                  (no specialists, so no sample agreement: comments are judged on the diff and the evidence)
 Steps can be switched off one at a time for the ablation study (intent, evidence, verifier,
 consistency, ranker).
 """
@@ -31,7 +33,7 @@ from agent import llm, ranker, specialists, verifier
 from agent.llm_client import LLMError
 from agent.state import SEVERITIES, Comment, PRInput
 
-MODES = ("signalpr", "single_prompt", "pr_agent", "tools_only", "size_rank")
+MODES = ("signalpr", "single_prompt", "pr_agent", "tools_only", "size_rank", "single_verified")
 PROMPTS_DIR = Path(__file__).resolve().parent.parent / "prompts"
 
 
@@ -95,6 +97,11 @@ def node_specialists(s: ReviewState) -> dict:
     if o.mode == "tools_only":
         cands = [c for n in o.specialists for c in specialists.tool_comments(n, pr, ev, s["intent"])]
         return {"candidates": cands, "runs": 1, "errors": []}
+    if o.mode == "single_verified":  # one prompt instead of the specialists; the verifier and ranker follow as usual
+        try:
+            return {"candidates": single_prompt_comments(pr), "runs": 1, "errors": []}
+        except LLMError as e:  # one failed PR scores as no comments, as in the single-prompt baseline
+            return {"candidates": [], "runs": 1, "errors": [f"single prompt: {type(e).__name__}: {str(e)[:120]}"]}
     res = specialists.review(pr, ev, s["intent"], s["use_llm"], o.runs, o.specialists)
     return {"candidates": res["candidates"], "runs": res["runs"], "errors": res["errors"]}
 
@@ -273,6 +280,8 @@ def review(pr: PRInput, options: Options | dict | None = None, progress=None) ->
     use_llm = st["available"] if o.use_llm is None else bool(o.use_llm and st["available"])
     if o.use_llm and not st["available"]:
         raise RuntimeError(f"LLM requested but not reachable: {st['reason']}")
+    if o.mode == "single_verified" and not use_llm:
+        raise RuntimeError("The single-prompt + verifier system needs an LLM server (see scripts/serve/README.md).")
 
     if o.mode in ("single_prompt", "pr_agent"):
         label = "single prompt" if o.mode == "single_prompt" else "PR-Agent"
