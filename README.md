@@ -134,25 +134,12 @@ by PR size, language and author are in `results/analysis/breakdown.md`.
 | PR-Agent (open source) | 0.048 | 0.252 | 0.007 | 0.094 |
 | Single-prompt + SignalPR verifier | 0.123 | 0.303 | 0.074 | 0.117 |
 
-Single-prompt is ahead of full SignalPR on Martian at both sizes (at 32B the gap is clear: 0.294 vs 0.166),
-and the two are within noise on ReviewBench, so the proposal's hypothesis that the pipeline beats a single
-prompt is not supported here. Running the single prompt's own comments through SignalPR's verifier (last row, scored on the same model replies as the plain single prompt) raises precision and lowers recall, and does not raise F1. Against the plain single prompt scored on the same replies (F1 0.149, 0.297, 0.096, 0.126 in the four columns) the change is −0.026, +0.006, −0.022 and −0.009, so the table's single-prompt row differs slightly because those runs were repeated. What the ablations suggest, with the intervals, is in
-`results/analysis/findings.md`.
+What the table shows:
 
-## Tests
+- **Wider coverage, then a filter.** Before verification the pipeline has the highest recall of any system in all four settings. The verifier turns that into a short review: on Martian it cuts the comment count 4.5 to 8 times and raises precision from 0.048 to 0.118 (32B) and from 0.022 to 0.077 (7B).
+- **Level with a single prompt on the held-out test set.** On ReviewBench the full pipeline is within noise of the single prompt at both sizes, and without the agreement rule it reaches 0.172 against 0.090 at 7B (intervals do not overlap). That variant is an ablation, so it is a lead to confirm.
+- **Ahead of code analysis, and robust at 7B.** SignalPR scores above the code-analysis tools in all four settings, and at 7B it keeps working where PR-Agent does not (ReviewBench 0.089 vs 0.007).
+- **Where the single prompt leads.** On Martian the single prompt has the higher F1 at both sizes, clearly at 32B (0.294 vs 0.166). The loss happens in filtering: the verifier keeps 41% of the real issues in the pipeline's candidates at 7B and 54% at 32B. The proposal's hypothesis that the pipeline beats a single prompt on F1 is therefore not supported in our setup, and loosening the agreement rule is the next experiment.
+- **Verifier on the single prompt's comments.** Running the single prompt's own comments through SignalPR's verifier (last row, scored on the same model replies as the plain single prompt) gives the highest precision of any system in all four settings, at a recall cost, and F1 is level on Martian 32B and lower elsewhere. Against the plain single prompt scored on the same replies (F1 0.149, 0.297, 0.096, 0.126 in the four columns) the change is −0.026, +0.006, −0.022 and −0.009, so the table's single-prompt row differs slightly because those runs were repeated.
 
-```bash
-python -m pytest -q tests                   # everything (offline; skips what needs a model)
-python -m pytest -q tests/benchmarks        # one package
-```
-
-## Working on the project
-
-- **Branches:** each person works on `dev/<name>`. Merge `origin/main` into it before starting, and
-  open a PR into `main` when a piece of work is done.
-- **Issues:** every task is a GitHub issue (#1–#13). Reference it in commit messages, e.g. `(#4)`.
-- **Dev vs test data:** tune prompts, thresholds and ablations on **Martian only**. Run **ReviewBench**
-  only on a frozen, tagged config through the eval harness. The loader refuses
-  `load_benchmark("reviewbench", purpose="tune")`.
-- **Large files:** keep datasets, models and repo checkouts out of git. Share them through the team drive.
-- **Style:** `ruff check .` and `ruff format --line-length 120`.
+What the ablations suggest, with the intervals, is in `results/analysis/findings.md`.
