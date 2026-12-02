@@ -1,0 +1,26 @@
+run_id: 20261202-1007_reviewbench_68c4854d
+date: 2026-12-02 10:07
+owner: Pranjal Padakannaya
+commit: 68c4854+dirty
+benchmark: reviewbench
+subset: test_subset
+profile: null
+model: Qwen/Qwen2.5-Coder-7B-Instruct
+prompt_version: v1
+seed: 0
+judge: lexical
+repeats: 3
+systems:
+- Code-analysis tools only
+- – evidence collector
+- – intent checker
+- – risk ranker
+- – self-consistency
+- – verifier
+- SignalPR (full)
+- SignalPR, ranked by change size
+- Single-prompt LLM (same model)
+skipped: {}
+notes: ReviewBench 25-PR test subset, 7B bf16 vLLM on Sol, 3 repeats (separate seeds,
+  merged), 9 systems
+extra: {}
