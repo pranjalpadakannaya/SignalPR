@@ -14,11 +14,14 @@ single-prompt and PR-Agent baselines on two code-review benchmarks.
 | `risk/` | File-level risk model trained on AIDev: which files reviewers comment on | #10 |
 | `tools/` | Shared static-analysis runners (Ruff, ESLint, Semgrep, Lizard, built-in rules) and a diff parser | #10 |
 | `agent/` | Review pipeline (intent → evidence → specialists → verifier → risk ranker), baselines, CLI; shared LLM client (`llm_client.py`) | #2, #11 |
-| `scripts/serve/` | Serving Qwen-Coder with vLLM (ASU Sol) or Ollama (laptop / Kaggle) | #2 |
-| `eval/` | Evaluation harness: systems, baselines, ablations, metrics, LLM judge | #7 |
+| `scripts/serve/` | Serving Qwen-Coder with vLLM (ASU Sol) or Ollama (laptop / Kaggle); Sol setup and PR-Agent run scripts | #2, #9 |
+| `eval/` | Evaluation harness: systems, baselines, ablations, metrics, LLM judge; `eval.breakdown` splits results by PR size, language and author | #7, #12 |
+| `baselines/` | PR-Agent baseline (single-prompt and tools-only live in `agent/` and `eval/`) | #8, #9 |
+| `tracking/` | `python -m tracking log`: saves every run under `results/runs/` and in the shared results sheet | #3 |
+| `prompts/`, `configs/` | Versioned prompt files and an example run config | #3 |
 | `app/` | Web dashboard (React) and GitHub App webhook | #13 |
 | `notebooks/` | Kaggle notebook for serving the model | #2 |
-| `results/` | Committed metrics and figures | |
+| `results/` | Committed metrics and figures: `eval/` (result tables), `runs/` (logged runs + `runs.tsv`), `analysis/` (breakdowns), `risk/` | |
 | `tests/` | `pytest` suite, one folder per package | |
 
 Not committed (git-ignored): `data/` (datasets), `repos/` (checked-out benchmark repos), `models/`
@@ -38,6 +41,10 @@ gh auth login        # or: export GITHUB_TOKEN=...   (needed to download the ben
 
 macOS only: LightGBM needs OpenMP (`brew install libomp`). Without it, the risk model falls back to
 scikit-learn.
+
+PR-Agent (the open-source baseline) needs Python 3.12 or newer, so it lives in its own environment:
+`pip install "git+https://github.com/qodo-ai/pr-agent.git"`, then set `SIGNALPR_PR_AGENT_BIN` to its
+binary ([baselines/README.md](baselines/README.md)).
 
 Run every command from the repository root.
 
@@ -73,6 +80,12 @@ python -m eval --bench martian --repeats 3                    # DEV set
 python -m eval --bench reviewbench --subset test_subset       # TEST set, frozen config only
 ```
 
+**Log a run and break it down** ([tracking/README.md](tracking/README.md))
+```bash
+python -m tracking log results/eval/martian.json --prompt-version v1 --notes "what this run was for"
+python -m eval.breakdown results/eval/martian*.json --out results/analysis/breakdown.md   # by PR size, language, author
+```
+
 **Web app** ([app/README.md](app/README.md))
 ```bash
 python -m app        # http://localhost:8000
@@ -87,6 +100,37 @@ sbatch scripts/serve/sol_vllm.sbatch        # ASU Sol, vLLM
 from agent.llm_client import LLMClient, LLMConfig
 llm = LLMClient(LLMConfig.from_preset("qwen-7b", backend="ollama"))
 ```
+
+## Running the experiments (ASU Sol)
+
+Every scored run uses full-precision (bf16) Qwen2.5-Coder served by vLLM on a Sol A100, so all systems
+share the same model; Ollama's 4-bit models are only for smoke tests. Setup and job scripts:
+[scripts/serve/README.md](scripts/serve/README.md) and [baselines/README.md](baselines/README.md).
+Sol needs the ASU VPN (`sslvpn.asu.edu/2fa`) and Duo. Class jobs use
+`-A class_cse57268549fall2026 -q class -p public` (2 jobs per user, 1 day at most). Run several
+`python -m eval` sessions at once against one server (use one `SIGNALPR_LLM_CACHE_DIR` per session on
+node-local `/tmp`, because SQLite on the shared filesystem corrupts under concurrent writers).
+`--repeats N` gives each repeat its own seed, so repeats are not replays of the cache.
+
+## Results so far
+
+Martian (dev set, 50 PRs, `--profile core`, LLM judge = the reviewer model, 1 run, vLLM bf16 on Sol).
+Compare systems only within one model. The full tables and run folders are in `results/eval/` and
+`results/runs/runs.tsv`; breakdowns are in `results/analysis/breakdown.md`.
+
+| System | Model | Precision | Recall | F1 |
+|---|---|---:|---:|---:|
+| SignalPR (full) | 7B | 0.077 | 0.114 | 0.092 |
+| Single-prompt | 7B | 0.126 | 0.234 | 0.164 |
+| – verifier | 7B | 0.022 | 0.278 | 0.042 |
+| – self-consistency | 7B | 0.061 | 0.259 | 0.099 |
+| PR-Agent 0.49 | 7B | 0.098 | 0.032 | 0.048 |
+| PR-Agent 0.49 | 32B | 0.264 | 0.241 | 0.252 |
+| Single-prompt | 32B | 0.248 | 0.361 | 0.294 |
+
+At 7B the single-prompt baseline beats full SignalPR on Martian, so the proposal's hypothesis is not
+supported at this size. ReviewBench (test set, 25-PR subset, 1 run) so far has only PR-Agent: F1 0.007 at 7B and
+0.094 at 32B. SignalPR on ReviewBench, the other ablations and repeated runs are still to do.
 
 ## Tests
 
