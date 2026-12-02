@@ -126,3 +126,12 @@ def test_demo_benchmark_runs_offline(monkeypatch, tmp_path):
     assert "| SignalPR (full) |" in to_markdown(res)
     assert cli(["--bench", "demo", "--systems", "Code-analysis tools only", "--out", str(tmp_path / "x.json")]) == 0
     assert (tmp_path / "x.md").exists()
+
+
+def test_repeats_use_different_seeds_so_the_cache_is_not_replayed():
+    from agent.llm_client import LLMConfig
+    from eval.run import repeat_config
+
+    cfg = LLMConfig.from_preset("qwen-7b", backend="ollama")
+    assert repeat_config(cfg, 0) is cfg  # a single run is unchanged
+    assert [repeat_config(cfg, r).seed for r in range(3)] == [0, 1000, 2000]

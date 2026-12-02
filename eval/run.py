@@ -13,6 +13,8 @@ import json
 import time
 from pathlib import Path
 
+from dataclasses import replace
+
 from agent import llm
 from agent.pipeline import Options, review
 from agent.samples import SAMPLES_DIR, pr_from_dict
@@ -25,6 +27,7 @@ from eval.metrics import aggregate, pr_metrics
 SYSTEMS = {
     "SignalPR (full)": {"mode": "signalpr"},
     "Single-prompt LLM (same model)": {"mode": "single_prompt", "_needs_llm": True},
+    "PR-Agent (open source)": {"mode": "pr_agent", "_needs_llm": True},
     "Code-analysis tools only": {"mode": "tools_only"},
     "SignalPR, ranked by change size": {"mode": "size_rank"},
     "– intent checker": {"intent": False},
@@ -34,6 +37,12 @@ SYSTEMS = {
     "– risk ranker": {"ranker": False},
 }
 PURPOSE = {"martian": "tune", "reviewbench": "eval"}
+
+
+def repeat_config(cfg, rep: int):
+    """LLM config for repeat `rep`. Repeats must not replay the cache: the seed is part of the cache key, so each
+    repeat gets its own seed (repeat 0 keeps the base seed, so single-run results are unchanged)."""
+    return cfg if rep == 0 else replace(cfg, seed=cfg.seed + 1000 * rep)
 
 
 def pr_input(ex: PRExample) -> PRInput:
@@ -149,6 +158,7 @@ def run_benchmark(
     }
     if judge == "lexical" and unlocated:
         res["warning"] = "known issues without a file/line are matched on wording only; use --judge llm"
+    base_cfg = llm.client().config
     for name in systems or list(SYSTEMS):
         cfg = dict(SYSTEMS[name])
         if cfg.pop("_needs_llm", False) and not has_llm:
@@ -157,6 +167,8 @@ def run_benchmark(
         cfg.setdefault("runs", llm_runs)
         rows, t0 = [], time.time()
         for rep in range(repeats):
+            if repeats > 1:
+                llm.configure(repeat_config(base_cfg, rep))
             for j, it in enumerate(items):
                 if progress:
                     progress(f"{name}: PR {j + 1}/{len(items)}" + (f" (repeat {rep + 1})" if repeats > 1 else ""))
@@ -164,6 +176,7 @@ def run_benchmark(
                 shown = r["comments"] + r["more_comments"]
                 matches = llm_match(shown, it["issues"]) if judge == "llm" else None
                 rows.append(pr_metrics(shown, it["issues"], matches) | {"id": it["id"], "rep": rep, **it["meta"]})
+        llm.configure(base_cfg)
         res["systems"][name] = aggregate(rows) | {"seconds": round(time.time() - t0, 1), "per_pr": rows}
         if verbose:
             a = res["systems"][name]
